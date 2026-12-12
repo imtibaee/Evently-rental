@@ -1,0 +1,277 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+enum Role {
+  ADMIN
+  PROVIDER
+  CUSTOMER
+}
+
+enum ListingType {
+  ITEM
+  VEHICLE
+  SERVICE
+}
+
+enum ListingStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  ARCHIVED
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  REFUNDED
+}
+
+enum PayoutStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  PAID
+}
+
+model User {
+  id                String           @id @default(cuid())
+  name              String
+  email             String           @unique
+  password          String
+  role              Role             @default(CUSTOMER)
+  phone             String?
+  address           String?
+  isActive          Boolean          @default(true)
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  listings          Listing[]        @relation("ProviderListings")
+  packages          EventPackage[]   @relation("ProviderPackages")
+  bookings          Booking[]        @relation("CustomerBookings")
+  eventBookings     EventBooking[]   @relation("CustomerEventBookings")
+  reviews           Review[]
+  wishlist          Wishlist[]
+  sentMessages      Message[]        @relation("SentMessages")
+  receivedMessages  Message[]        @relation("ReceivedMessages")
+  notifications     Notification[]
+  payoutRequests    PayoutRequest[]
+  customPackages    CustomPackage[]
+}
+
+model Category {
+  id          String    @id @default(cuid())
+  name        String    @unique
+  description String?
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  listings    Listing[]
+}
+
+model Listing {
+  id             String          @id @default(cuid())
+  providerId     String
+  categoryId     String
+  listingType    ListingType     @default(ITEM)
+  title          String
+  description    String
+  pricePerDay    Float
+  stockQuantity  Int             @default(1)
+  location       String
+  status         ListingStatus   @default(PENDING)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  provider       User            @relation("ProviderListings", fields: [providerId], references: [id], onDelete: Cascade)
+  category       Category        @relation(fields: [categoryId], references: [id])
+  images         ListingImage[]
+  itemDetails    ItemDetails?
+  vehicleDetails VehicleDetails?
+  serviceDetails ServiceDetails?
+  bookings       Booking[]
+  reviews        Review[]
+  wishlist       Wishlist[]
+  messages       Message[]
+
+  @@index([providerId])
+  @@index([categoryId])
+  @@index([status])
+}
+
+model ListingImage {
+  id        String   @id @default(cuid())
+  listingId String
+  imageUrl  String
+  listing   Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+}
+
+model ItemDetails {
+  id        String  @id @default(cuid())
+  listingId String  @unique
+  brand     String?
+  model     String?
+  condition String?
+  listing   Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+}
+
+model VehicleDetails {
+  id              String  @id @default(cuid())
+  listingId       String  @unique
+  seats           Int?
+  driverIncluded  Boolean @default(false)
+  listing         Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+}
+
+model ServiceDetails {
+  id              String  @id @default(cuid())
+  listingId       String  @unique
+  experienceYears Int?
+  certification   String?
+  listing         Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+}
+
+model EventPackage {
+  id          String         @id @default(cuid())
+  providerId  String
+  name        String
+  details     String
+  basePrice   Float
+  isActive    Boolean        @default(true)
+  createdAt   DateTime       @default(now())
+  provider    User           @relation("ProviderPackages", fields: [providerId], references: [id], onDelete: Cascade)
+  bookings    EventBooking[]
+}
+
+model Booking {
+  id               String         @id @default(cuid())
+  customerId       String
+  listingId        String
+  customPackageId  String?
+  startDate        DateTime
+  endDate          DateTime
+  quantity         Int            @default(1)
+  totalCost        Float
+  status           BookingStatus  @default(PENDING)
+  createdAt        DateTime       @default(now())
+  customer         User           @relation("CustomerBookings", fields: [customerId], references: [id])
+  listing          Listing        @relation(fields: [listingId], references: [id])
+  customPackage   CustomPackage? @relation(fields: [customPackageId], references: [id])
+  payments         Payment[]
+
+  @@index([listingId, startDate, endDate])
+}
+
+model EventBooking {
+  id          String        @id @default(cuid())
+  customerId  String
+  packageId   String
+  eventDate   DateTime
+  totalCost   Float
+  status      BookingStatus @default(PENDING)
+  createdAt   DateTime      @default(now())
+  customer    User          @relation("CustomerEventBookings", fields: [customerId], references: [id])
+  eventPackage EventPackage @relation(fields: [packageId], references: [id])
+  payments    Payment[]
+}
+
+model Payment {
+  id             String        @id @default(cuid())
+  bookingId      String?
+  eventBookingId String?
+  amount         Float
+  method         String
+  status         PaymentStatus @default(PENDING)
+  transactionRef String?
+  createdAt      DateTime      @default(now())
+  booking        Booking?      @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  eventBooking   EventBooking? @relation(fields: [eventBookingId], references: [id], onDelete: Cascade)
+}
+
+model Review {
+  id         String   @id @default(cuid())
+  customerId String
+  listingId  String
+  rating     Int
+  comment    String
+  createdAt  DateTime @default(now())
+  customer   User     @relation(fields: [customerId], references: [id])
+  listing    Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@unique([customerId, listingId])
+}
+
+model Wishlist {
+  id        String   @id @default(cuid())
+  userId    String
+  listingId String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listing   Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, listingId])
+}
+
+model Message {
+  id          String   @id @default(cuid())
+  senderId    String
+  recipientId String
+  listingId   String?
+  content     String
+  readAt      DateTime?
+  createdAt   DateTime @default(now())
+  sender      User     @relation("SentMessages", fields: [senderId], references: [id])
+  recipient   User     @relation("ReceivedMessages", fields: [recipientId], references: [id])
+  listing     Listing? @relation(fields: [listingId], references: [id], onDelete: SetNull)
+
+  @@index([senderId, recipientId])
+}
+
+model Notification {
+  id             String   @id @default(cuid())
+  userId         String
+  title          String
+  message        String
+  readAt         DateTime?
+  createdAt      DateTime @default(now())
+  conversationKey String? @unique
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model PayoutRequest {
+  id          String       @id @default(cuid())
+  providerId  String
+  amount      Float
+  method      String
+  accountInfo String
+  status      PayoutStatus @default(PENDING)
+  adminNote   String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  provider    User         @relation(fields: [providerId], references: [id], onDelete: Cascade)
+}
+
+model CustomPackage {
+  id         String    @id @default(cuid())
+  customerId String
+  title      String
+  eventDate  DateTime
+  createdAt  DateTime  @default(now())
+  customer   User      @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  bookings   Booking[]
+}
+
+model SiteSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}
