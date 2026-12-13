@@ -43,7 +43,6 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         <button type="submit" className="button button-primary button-full auth-submit" disabled={loading}>{loading ? "Please wait…" : mode === "login" ? "Sign in" : "Create account"}<ArrowRight size={16}/></button>
       </form>
       <p className="auth-switch">{mode === "login" ? "New to Evently?" : "Already have an account?"} <Link href={mode === "login" ? "/register" : "/login"}>{mode === "login" ? "Create an account" : "Sign in"}</Link></p>
-      {mode === "login" && <div className="demo-credentials"><strong>Demo accounts</strong><span>Admin: admin@eventrent.com</span><span>Supplier: supplier@eventrent.com</span><span>Customer: customer@eventrent.com</span><small>Password for all: Demo123!</small></div>}
     </div></div>
   </div>;
 }
